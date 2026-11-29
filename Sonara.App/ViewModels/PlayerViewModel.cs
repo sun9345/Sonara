@@ -128,13 +128,14 @@ namespace Sonara.App.ViewModels
         private void UpdateTrackProgress()
         {
             DurationSeconds = audioPlayer.Duration.TotalSeconds;
-            CanSeek = DurationSeconds > 0;
+            CanSeek = DurationSeconds > 0 && audioPlayer.State != PlayerState.Stopped;
             SliderMaximum = CanSeek ? DurationSeconds : 1;
 
             if (!isSeeking)
+            {
                 PositionSeconds = audioPlayer.Position.TotalSeconds;
-
-            TimeText = $"{FormatTime(PositionSeconds)} / {FormatTime(DurationSeconds)}";
+                TimeText = $"{FormatTime(PositionSeconds)} / {FormatTime(DurationSeconds)}";
+            }
         }
 
         private static string FormatTime(double seconds)
