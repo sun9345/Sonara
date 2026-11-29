@@ -20,6 +20,7 @@ namespace Sonara.Audio
         public PlayerState State => _state;
 
         public TimeSpan Position => _audioFile?.CurrentTime ?? TimeSpan.Zero;
+        public TimeSpan Duration => _audioFile?.TotalTime ?? TimeSpan.Zero;
 
         public float Volume 
         { 
