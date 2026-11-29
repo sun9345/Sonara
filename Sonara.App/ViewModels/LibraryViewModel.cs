@@ -10,9 +10,11 @@ using System.Threading.Tasks;
 
 namespace Sonara.App
 {
-    public partial class LibraryViewModel(ILibraryRepository repository) : ObservableObject
+    public partial class LibraryViewModel(ILibraryRepository repository, ICoverService coverService) : ObservableObject
     {
         public ObservableCollection<TrackInfo> Tracks { get; } = new();
+
+        public ObservableCollection<AlbumViewModel> Albums { get; } = new();
 
         public IReadOnlyList<string> SortOptions { get; } =
             new[] { "По названию", "По исполнителю", "По альбому" };
@@ -24,6 +26,12 @@ namespace Sonara.App
 
         [ObservableProperty]
         private int selectedSortIndex;
+
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(IsTrackView))]
+        private bool isAlbumView;
+
+        public bool IsTrackView => !IsAlbumView;
 
         partial void OnSelectedSortIndexChanged(int value) => ApplySort();
 
@@ -43,10 +51,20 @@ namespace Sonara.App
             ShowTracks(tracks);
         }
 
+        [RelayCommand]
+        private async Task OpenAlbumAsync(AlbumViewModel album)
+        {
+            await Shell.Current.GoToAsync(nameof(AlbumPage), new Dictionary<string, object>
+            {
+                ["Album"] = album
+            });
+        }
+
         private void ShowTracks(IEnumerable<TrackInfo> tracks)
         {
             _currentTracks = tracks.ToList();
             ApplySort();
+            ApplyAlbums();
         }
 
         private void ApplySort()
@@ -63,6 +81,37 @@ namespace Sonara.App
             Tracks.Clear();
             foreach (var t in sorted)
                 Tracks.Add(t);
+        }
+
+        private void ApplyAlbums()
+        {
+            var albums = GroupByAlbums(_currentTracks);
+
+            Albums.Clear();
+            foreach (var album in albums)
+            {
+                Albums.Add(album);
+                _ = album.LoadCoverAsync(coverService);
+            }
+        }
+
+        // ИЗМЕНЕНО: альбом определяется только строковым тегом Album трека.
+        // Все треки с одинаковым Album попадают в один альбом, кто бы ни был их исполнителем.
+        // Метод можно вызвать для любого набора треков, в том числе для результатов поиска.
+        private static List<AlbumViewModel> GroupByAlbums(IEnumerable<TrackInfo> tracks)
+        {
+            return tracks
+                .GroupBy(t => t.Album)                       // ИЗМЕНЕНО: ключ группировки только Album
+                .Select(g => new AlbumViewModel(
+                    g.Key,                                   // название альбома
+                                                             // ИЗМЕНЕНО: исполнитель альбома = первое непустое AlbumArtists среди его треков,
+                                                             // а если таких нет, то Artist первого трека
+                    g.Select(t => t.AlbumArtists).FirstOrDefault(a => !string.IsNullOrWhiteSpace(a))
+                        ?? g.First().Artist,
+                    g))
+                .OrderBy(a => a.Artist, NaturalStringComparer.Instance)   // сначала по исполнителю
+                .ThenBy(a => a.Title, NaturalStringComparer.Instance)     // затем по названию
+                .ToList();
         }
     }
 }
