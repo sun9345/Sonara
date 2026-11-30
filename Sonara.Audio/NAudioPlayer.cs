@@ -5,6 +5,7 @@ using System.Text;
 using System.Threading.Tasks;
 using Sonara.Core;
 using NAudio.Wave;
+using NAudio.MediaFoundation;
 
 namespace Sonara.Audio
 {
@@ -16,10 +17,50 @@ namespace Sonara.Audio
         private float _volume = 1.0f;
         private bool _stopRequested;
         private bool _disposed;
+        private TimeSpan _positionOrigin;
+        private long _deviceBytesAtOrigin;
+
+        static NAudioPlayer()
+        {
+            try
+            {
+                MediaFoundationApi.Startup();
+            }
+            catch
+            {
+                // без MF часть форматов не откроется, но приложение не должно падать на старте
+            }
+        }
 
         public PlayerState State => _state;
 
-        public TimeSpan Position => _audioFile?.CurrentTime ?? TimeSpan.Zero;
+        public TimeSpan Position
+        {
+            get
+            {
+                if (_audioFile == null)
+                    return TimeSpan.Zero;
+
+                if (_outputDevice == null || _state == PlayerState.Stopped)
+                    return _audioFile.CurrentTime;
+
+                var bytesPerSecond = _audioFile.WaveFormat.AverageBytesPerSecond;
+                if (bytesPerSecond <= 0)
+                    return _audioFile.CurrentTime;
+
+                try
+                {
+                    var played = (_outputDevice.GetPosition() - _deviceBytesAtOrigin)
+                        / (double)bytesPerSecond;
+                    var seconds = _positionOrigin.TotalSeconds + Math.Max(0, played);
+                    return TimeSpan.FromSeconds(Math.Clamp(seconds, 0, _audioFile.TotalTime.TotalSeconds));
+                }
+                catch
+                {
+                    return _audioFile.CurrentTime;
+                }
+            }
+        }
         public TimeSpan Duration => _audioFile?.TotalTime ?? TimeSpan.Zero;
 
         public float Volume 
@@ -128,6 +169,8 @@ namespace Sonara.Audio
             _audioFile = newAudioFile;
             _outputDevice = newOutputDevice;
             _stopRequested = false;
+            _positionOrigin = TimeSpan.Zero;
+            _deviceBytesAtOrigin = 0;
             newOutputDevice.PlaybackStopped += OnPlaybackStopped;
 
             try
@@ -147,9 +190,23 @@ namespace Sonara.Audio
                 throw;
             }
 
+            _positionOrigin = TimeSpan.Zero;
+            _deviceBytesAtOrigin = SafeDeviceBytes();
             _state = PlayerState.Played;
             StateChanged?.Invoke(this, EventArgs.Empty);
             return Task.CompletedTask;
+        }
+
+        private long SafeDeviceBytes()
+        {
+            try
+            {
+                return _outputDevice?.GetPosition() ?? 0;
+            }
+            catch
+            {
+                return 0;
+            }
         }
 
         public void Resume()
@@ -179,6 +236,8 @@ namespace Sonara.Audio
             if (position > _audioFile.TotalTime)
                 position = _audioFile.TotalTime;
             _audioFile.CurrentTime = position;
+            _positionOrigin = position;
+            _deviceBytesAtOrigin = SafeDeviceBytes();
         }
 
         public void Stop()
@@ -194,6 +253,8 @@ namespace Sonara.Audio
 
             if (_audioFile != null)
                 _audioFile.CurrentTime = TimeSpan.Zero;
+            _positionOrigin = TimeSpan.Zero;
+            _deviceBytesAtOrigin = 0;
             _state = PlayerState.Stopped;
             StateChanged?.Invoke(this, EventArgs.Empty);
         }

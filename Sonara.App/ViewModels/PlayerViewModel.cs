@@ -11,8 +11,9 @@ namespace Sonara.App.ViewModels
     public partial class PlayerViewModel : ObservableObject
     {
         private readonly IAudioPlayer audioPlayer;
-        private Timer? positionTimer;
+        private IDispatcherTimer? positionTimer;
         private bool isSeeking;
+        private bool updatingFromPlayer;
 
         public PlayerViewModel(IAudioPlayer audioPlayer)
         {
@@ -46,6 +47,37 @@ namespace Sonara.App.ViewModels
         [ObservableProperty]
         private double sliderMaximum = 1;
 
+        public string? CurrentPath { get; private set; }
+        private bool playQueued;
+
+        public void QueueLaunchFile(string path)
+        {
+            if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+                return;
+
+            CurrentPath = Path.GetFullPath(path);
+            playQueued = true;
+        }
+
+        public async Task PlayQueuedAsync()
+        {
+            if (!playQueued)
+                return;
+
+            playQueued = false;
+            await PlayCurrentAsync();
+        }
+
+        public async Task PlayFileAsync(string path)
+        {
+            if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+                return;
+
+            CurrentPath = Path.GetFullPath(path);
+            playQueued = false;
+            await PlayCurrentAsync();
+        }
+
         [RelayCommand]
         private async Task Play()
         {
@@ -55,9 +87,21 @@ namespace Sonara.App.ViewModels
                 return;
             }
 
-            if (audioPlayer.State == PlayerState.Stopped)
+            await PlayCurrentAsync();
+        }
+
+        private async Task PlayCurrentAsync()
+        {
+            if (string.IsNullOrWhiteSpace(CurrentPath))
+                return;
+
+            try
             {
-                await audioPlayer.PlayAsync("test");
+                await audioPlayer.PlayAsync(CurrentPath);
+            }
+            catch (Exception)
+            {
+                // битый путь/файл не должен ронять приложение
             }
         }
 
@@ -75,7 +119,10 @@ namespace Sonara.App.ViewModels
 
         private void OnPlayerStateChanged(object? sender, EventArgs e)
         {
-            MainThread.BeginInvokeOnMainThread(UpdateStateText);
+            if (MainThread.IsMainThread)
+                UpdateStateText();
+            else
+                MainThread.BeginInvokeOnMainThread(UpdateStateText);
         }
 
         partial void OnVolumeChanged(double value)
@@ -106,35 +153,47 @@ namespace Sonara.App.ViewModels
 
         private void StartPositionTimer()
         {
+            var dispatcher = Application.Current?.Dispatcher;
+            if (dispatcher == null)
+                return;
+
             if (positionTimer == null)
             {
-                positionTimer = new Timer(
-                    _ => MainThread.BeginInvokeOnMainThread(UpdateTrackProgress),
-                    null,
-                    0,
-                    250);
+                positionTimer = dispatcher.CreateTimer();
+                positionTimer.Interval = TimeSpan.FromMilliseconds(100);
+                positionTimer.Tick += (_, _) => UpdateTrackProgress();
             }
-            else
-            {
-                positionTimer.Change(0, 250);
-            }
+
+            if (!positionTimer.IsRunning)
+                positionTimer.Start();
         }
 
         private void StopPositionTimer()
         {
-            positionTimer?.Change(Timeout.Infinite, Timeout.Infinite);
+            if (positionTimer?.IsRunning == true)
+                positionTimer.Stop();
         }
 
         private void UpdateTrackProgress()
         {
-            DurationSeconds = audioPlayer.Duration.TotalSeconds;
-            CanSeek = DurationSeconds > 0 && audioPlayer.State != PlayerState.Stopped;
-            SliderMaximum = CanSeek ? DurationSeconds : 1;
+            var duration = audioPlayer.Duration.TotalSeconds;
+            if (double.IsNaN(duration) || double.IsInfinity(duration) || duration < 0)
+                duration = 0;
+
+            var position = audioPlayer.Position.TotalSeconds;
+            if (double.IsNaN(position) || double.IsInfinity(position) || position < 0)
+                position = 0;
+
+            DurationSeconds = duration;
+            CanSeek = duration > 0 && audioPlayer.State != PlayerState.Stopped;
+            SliderMaximum = CanSeek ? Math.Max(duration, 0.001) : 1;
 
             if (!isSeeking)
             {
-                PositionSeconds = audioPlayer.Position.TotalSeconds;
+                updatingFromPlayer = true;
+                PositionSeconds = duration > 0 ? Math.Min(position, duration) : 0;
                 TimeText = $"{FormatTime(PositionSeconds)} / {FormatTime(DurationSeconds)}";
+                updatingFromPlayer = false;
             }
         }
 
@@ -146,6 +205,8 @@ namespace Sonara.App.ViewModels
 
         public void BeginSeeking()
         {
+            if (updatingFromPlayer)
+                return;
             isSeeking = true;
         }
 
@@ -154,8 +215,12 @@ namespace Sonara.App.ViewModels
             if (CanSeek)
                 audioPlayer.Seek(TimeSpan.FromSeconds(seconds));
 
+            updatingFromPlayer = true;
+            PositionSeconds = seconds;
+            TimeText = $"{FormatTime(PositionSeconds)} / {FormatTime(DurationSeconds)}";
+            updatingFromPlayer = false;
+
             isSeeking = false;
-            UpdateTrackProgress();
         }
     }
 }
