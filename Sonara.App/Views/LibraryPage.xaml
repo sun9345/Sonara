@@ -52,6 +52,11 @@
                 <DataTemplate>
                     <Grid ColumnDefinitions="*,Auto"
                           Padding="0,6,24,6">
+                        <Grid.GestureRecognizers>
+                            <TapGestureRecognizer
+                                Command="{Binding Source={RelativeSource AncestorType={x:Type local:LibraryViewModel}}, Path=PlayTrackCommand}"
+                                CommandParameter="{Binding .}" />
+                        </Grid.GestureRecognizers>
 
                         <VerticalStackLayout Grid.Column="0">
                             <Label Text="{Binding Title}"
