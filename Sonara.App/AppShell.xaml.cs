@@ -5,8 +5,7 @@
         public AppShell()
         {
             InitializeComponent();
-
-            // НОВОЕ: регистрируем маршрут, чтобы LibraryViewModel мог открыть AlbumPage по имени
+            Routing.RegisterRoute(nameof(TagEditorPage), typeof(TagEditorPage));
             Routing.RegisterRoute(nameof(AlbumPage), typeof(AlbumPage));
         }
     }

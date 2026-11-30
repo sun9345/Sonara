@@ -26,6 +26,8 @@ namespace Sonara.App
             builder.Services.AddTransient<LibraryPage>();         // страница
             builder.Services.AddTransient<SettingsViewModel>();
             builder.Services.AddTransient<SettingsPage>();
+            builder.Services.AddTransient<TagEditorViewModel>();
+            builder.Services.AddTransient<TagEditorPage>();
             
             return builder.Build();
         }
