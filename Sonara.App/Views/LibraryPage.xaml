@@ -2,32 +2,132 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:views="clr-namespace:Sonara.App.Views"
+             xmlns:local="clr-namespace:Sonara.App"
              x:Class="Sonara.App.LibraryPage"
              Title="Библиотека">
+
+    <ContentPage.Resources>
+        <local:DurationConverter x:Key="DurationConverter" />
+    </ContentPage.Resources>
 
     <Grid RowDefinitions="Auto,*,Auto"
           Padding="12"
           RowSpacing="8">
 
-        <SearchBar Grid.Row="0"
-                   Placeholder="Поиск"
-                   Text="{Binding SearchText}"
-                   SearchCommand="{Binding SearchCommand}" />
+        <!-- ИЗМЕНЕНО: три колонки: поиск, переключатель вида (НОВОЕ), сортировка -->
+        <Grid Grid.Row="0"
+              ColumnDefinitions="*,Auto,Auto"
+              ColumnSpacing="12">
 
+            <SearchBar Grid.Column="0"
+                       Placeholder="Поиск"
+                       Text="{Binding SearchText}"
+                       SearchCommand="{Binding SearchCommand}" />
+
+            <!-- НОВОЕ: переключатель вида «Треки / Альбомы» -->
+            <HorizontalStackLayout Grid.Column="1"
+                                   Spacing="8"
+                                   VerticalOptions="Center">
+                <Label Text="Альбомы"
+                       VerticalOptions="Center" />
+                <Switch IsToggled="{Binding IsAlbumView}"
+                        VerticalOptions="Center" />
+            </HorizontalStackLayout>
+
+            <!-- ИЗМЕНЕНО: сортировка относится только к списку треков, поэтому в режиме альбомов скрыта -->
+            <Picker Grid.Column="2"
+                    WidthRequest="200"
+                    VerticalOptions="Center"
+                    Title="Сортировка"
+                    IsVisible="{Binding IsTrackView}"
+                    ItemsSource="{Binding SortOptions}"
+                    SelectedIndex="{Binding SelectedSortIndex}" />
+        </Grid>
+
+        <!-- ИЗМЕНЕНО: список треков виден только в режиме «Треки» -->
         <CollectionView Grid.Row="1"
+                        IsVisible="{Binding IsTrackView}"
                         ItemsSource="{Binding Tracks}">
             <CollectionView.ItemTemplate>
                 <DataTemplate>
-                    <VerticalStackLayout Padding="0,6">
-                        <Label Text="{Binding Title}"
-                               FontSize="16" />
-                        <Label Text="{Binding Artist}"
+                    <Grid ColumnDefinitions="*,Auto"
+                          Padding="0,6,24,6">
+
+                        <VerticalStackLayout Grid.Column="0">
+                            <Label Text="{Binding Title}"
+                                   FontSize="16" />
+                            <Label Text="{Binding Album}"
+                                   FontSize="12"
+                                   TextColor="Gray" />
+                            <Label Text="{Binding Artist}"
+                                   FontSize="12"
+                                   TextColor="Gray" />
+                        </VerticalStackLayout>
+
+                        <Label Grid.Column="1"
+                               VerticalOptions="Center"
                                FontSize="12"
-                               TextColor="Gray" />
-                    </VerticalStackLayout>
+                               TextColor="Gray"
+                               Text="{Binding Duration, Converter={StaticResource DurationConverter}}" />
+                    </Grid>
                 </DataTemplate>
             </CollectionView.ItemTemplate>
         </CollectionView>
+
+        <!-- НОВОЕ: сетка альбомов, видна только в режиме «Альбомы» -->
+        <ScrollView Grid.Row="1"
+                    IsVisible="{Binding IsAlbumView}">
+            <!-- FlexLayout с переносом: квадратные блоки выстраиваются в ряды по ширине окна -->
+            <FlexLayout BindableLayout.ItemsSource="{Binding Albums}"
+                        Wrap="Wrap"
+                        Direction="Row"
+                        JustifyContent="Start"
+                        AlignItems="Start"
+                        AlignContent="Start">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate>
+                        <!-- квадратный блок 180x180 -->
+                        <Border WidthRequest="180"
+                                HeightRequest="180"
+                                Margin="6"
+                                Padding="8"
+                                Stroke="LightGray"
+                                StrokeThickness="1">
+                            <Border.GestureRecognizers>
+                                <!-- нажатие открывает страницу альбома -->
+                                <TapGestureRecognizer
+                                    Command="{Binding Source={RelativeSource AncestorType={x:Type local:LibraryViewModel}}, Path=OpenAlbumCommand}"
+                                    CommandParameter="{Binding .}" />
+                            </Border.GestureRecognizers>
+
+                            <VerticalStackLayout Spacing="2">
+                                <!-- обложка 100x100 (серый фон виден, пока обложка не загрузилась или её нет) -->
+                                <Grid WidthRequest="100"
+                                      HeightRequest="100"
+                                      BackgroundColor="LightGray"
+                                      HorizontalOptions="Center">
+                                    <Image Source="{Binding CoverSource}"
+                                           Aspect="AspectFill" />
+                                </Grid>
+                                <Label Text="{Binding Title}"
+                                       FontSize="13"
+                                       HorizontalTextAlignment="Center"
+                                       LineBreakMode="TailTruncation" />
+                                <Label Text="{Binding Artist}"
+                                       FontSize="11"
+                                       TextColor="Gray"
+                                       HorizontalTextAlignment="Center"
+                                       LineBreakMode="TailTruncation" />
+                                <Label Text="{Binding TrackCount, StringFormat='Треков: {0}'}"
+                                       FontSize="11"
+                                       TextColor="Gray"
+                                       HorizontalTextAlignment="Center" />
+                            </VerticalStackLayout>
+                        </Border>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </FlexLayout>
+        </ScrollView>
 
         <views:PlayerPanel x:Name="PlayerPanel"
                            Grid.Row="2" />

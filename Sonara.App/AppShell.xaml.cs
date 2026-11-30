@@ -6,6 +6,7 @@
         {
             InitializeComponent();
             Routing.RegisterRoute(nameof(TagEditorPage), typeof(TagEditorPage));
+            Routing.RegisterRoute(nameof(AlbumPage), typeof(AlbumPage));
         }
     }
 }
