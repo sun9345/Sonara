@@ -62,6 +62,9 @@ namespace Sonara.App.ViewModels
         private string trackAlbum = string.Empty;
 
         [ObservableProperty]
+        private string? trackTooltip;
+
+        [ObservableProperty]
         private ImageSource? coverImage;
 
         private string? tagsLoadedForPath;
@@ -171,6 +174,8 @@ namespace Sonara.App.ViewModels
             TrackAlbum = !string.IsNullOrWhiteSpace(info?.Album)
                 ? info.Album
                 : "Неизвестный альбом";
+
+            TrackTooltip = $"{TrackTitle}{Environment.NewLine}{TrackArtist} | {TrackAlbum}";
         }
 
         private async Task LoadCoverAsync(TrackInfo? info, string path)

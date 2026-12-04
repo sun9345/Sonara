@@ -79,12 +79,14 @@
 
                 <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
                     <Label Text="{Binding TrackTitle}"
+                           ToolTipProperties.Text="{Binding TrackTooltip}"
                            FontSize="17"
                            FontAttributes="Bold"
                            TextColor="#F2F2F8"
                            LineBreakMode="TailTruncation"
                            MaxLines="1" />
                     <Label FontSize="13"
+                           ToolTipProperties.Text="{Binding TrackTooltip}"
                            TextColor="#8E90A3"
                            LineBreakMode="TailTruncation"
                            MaxLines="1">
