@@ -18,7 +18,11 @@ namespace Sonara.App
             if (path is not null)
                 _player.QueueLaunchFile(path);
 
-            return new Window(new AppShell());
+            return new Window(new AppShell())
+            {
+                MinimumWidth = 1000,
+                MinimumHeight = 500
+            };
         }
 
         private static string? GetOpenedFilePath()

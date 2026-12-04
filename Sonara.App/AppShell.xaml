@@ -4,19 +4,84 @@
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:local="clr-namespace:Sonara.App"
-    Title="Sonara">
+    Title="Sonara"
+    FlyoutBehavior="Disabled">
 
-    <TabBar>
-        <Tab Title="Sonara">
-            <ShellContent
-                Title="Библиотека"
-                ContentTemplate="{DataTemplate local:LibraryPage}"
-                Route="LibraryPage" />
-            <ShellContent
-                Title="Настройки"
-                ContentTemplate="{DataTemplate local:SettingsPage}"
-                Route="SettingsPage" />
-        </Tab>
-    </TabBar>
+    <Shell.Resources>
+        <Style x:Key="NavButton" TargetType="Button">
+            <Setter Property="BackgroundColor" Value="#30313D" />
+            <Setter Property="TextColor" Value="#D5D5DF" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="18,0" />
+            <Setter Property="HeightRequest" Value="36" />
+            <Setter Property="MinimumHeightRequest" Value="36" />
+            <Setter Property="VisualStateManager.VisualStateGroups">
+                <VisualStateGroupList>
+                    <VisualStateGroup x:Name="CommonStates">
+                        <VisualState x:Name="Normal">
+                            <VisualState.Setters>
+                                <Setter Property="BackgroundColor" Value="#30313D" />
+                            </VisualState.Setters>
+                        </VisualState>
+                        <VisualState x:Name="PointerOver">
+                            <VisualState.Setters>
+                                <Setter Property="BackgroundColor" Value="#24252E" />
+                            </VisualState.Setters>
+                        </VisualState>
+                    </VisualStateGroup>
+                </VisualStateGroupList>
+            </Setter>
+        </Style>
+
+        <Style x:Key="NavButtonActive" TargetType="Button">
+            <Setter Property="BackgroundColor" Value="#7567E8" />
+            <Setter Property="TextColor" Value="White" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="18,0" />
+            <Setter Property="HeightRequest" Value="36" />
+            <Setter Property="MinimumHeightRequest" Value="36" />
+            <Setter Property="VisualStateManager.VisualStateGroups">
+                <VisualStateGroupList>
+                    <VisualStateGroup x:Name="CommonStates">
+                        <VisualState x:Name="Normal">
+                            <VisualState.Setters>
+                                <Setter Property="BackgroundColor" Value="#7567E8" />
+                            </VisualState.Setters>
+                        </VisualState>
+                        <VisualState x:Name="PointerOver">
+                            <VisualState.Setters>
+                                <Setter Property="BackgroundColor" Value="#5A4DC7" />
+                            </VisualState.Setters>
+                        </VisualState>
+                    </VisualStateGroup>
+                </VisualStateGroupList>
+            </Setter>
+        </Style>
+    </Shell.Resources>
+
+    <Shell.TitleView>
+        <HorizontalStackLayout Spacing="8" Padding="8,0" VerticalOptions="Center">
+            <Button x:Name="LibraryNavButton"
+                    Text="Библиотека"
+                    Style="{StaticResource NavButtonActive}"
+                    Clicked="OnLibraryNavClicked" />
+            <Button x:Name="SettingsNavButton"
+                    Text="Настройки"
+                    Style="{StaticResource NavButton}"
+                    Clicked="OnSettingsNavClicked" />
+        </HorizontalStackLayout>
+    </Shell.TitleView>
+
+    <ShellContent
+        Title="Библиотека"
+        ContentTemplate="{DataTemplate local:LibraryPage}"
+        Route="LibraryPage" />
+    <ShellContent
+        Title="Настройки"
+        ContentTemplate="{DataTemplate local:SettingsPage}"
+        Route="SettingsPage" />
 
 </Shell>
+ 
