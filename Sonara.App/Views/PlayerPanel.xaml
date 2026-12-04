@@ -28,6 +28,26 @@
                 </Border>
             </Grid>
 
+            <VerticalStackLayout Spacing="2">
+                <Label Text="{Binding TrackTitle}"
+                       FontSize="17"
+                       FontAttributes="Bold"
+                       TextColor="#F2F2F8"
+                       LineBreakMode="TailTruncation"
+                       MaxLines="1" />
+                <Label FontSize="13"
+                       TextColor="#8E90A3"
+                       LineBreakMode="TailTruncation"
+                       MaxLines="1">
+                    <Label.Text>
+                        <MultiBinding StringFormat="{}{0} | {1}">
+                            <Binding Path="TrackArtist" />
+                            <Binding Path="TrackAlbum" />
+                        </MultiBinding>
+                    </Label.Text>
+                </Label>
+            </VerticalStackLayout>
+            
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                 <Slider Grid.Column="0"
                         Minimum="0"

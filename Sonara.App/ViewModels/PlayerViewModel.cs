@@ -11,13 +11,15 @@ namespace Sonara.App.ViewModels
     public partial class PlayerViewModel : ObservableObject
     {
         private readonly IAudioPlayer audioPlayer;
+        private readonly ITagService tagService;
         private IDispatcherTimer? positionTimer;
         private bool isSeeking;
         private bool updatingFromPlayer;
 
-        public PlayerViewModel(IAudioPlayer audioPlayer)
+        public PlayerViewModel(IAudioPlayer audioPlayer, ITagService tagService)
         {
             this.audioPlayer = audioPlayer;
+            this.tagService = tagService;
             audioPlayer.StateChanged += OnPlayerStateChanged;
 
             UpdateStateText();
@@ -46,6 +48,17 @@ namespace Sonara.App.ViewModels
 
         [ObservableProperty]
         private double sliderMaximum = 1;
+
+        [ObservableProperty]
+        private string trackTitle = "Ничего не играет";
+
+        [ObservableProperty]
+        private string trackArtist = string.Empty;
+
+        [ObservableProperty]
+        private string trackAlbum = string.Empty;
+
+        private string? tagsLoadedForPath;
 
         public string? CurrentPath { get; private set; }
         private bool playQueued;
@@ -95,14 +108,59 @@ namespace Sonara.App.ViewModels
             if (string.IsNullOrWhiteSpace(CurrentPath))
                 return;
 
+            var path = CurrentPath;
+
             try
             {
-                await audioPlayer.PlayAsync(CurrentPath);
+                if (tagsLoadedForPath != path)
+                    await LoadTagsAsync(path);
+
+               
+                if (path != CurrentPath)
+                    return;
+
+                await audioPlayer.PlayAsync(path);
             }
             catch (Exception)
             {
-                // битый путь/файл не должен ронять приложение
+                
             }
+        }
+
+        private async Task LoadTagsAsync(string path)
+        {
+            TrackInfo? info = null;
+            try
+            {
+                info = await tagService.ReadAsync(path);
+            }
+            catch (Exception)
+            {
+                // не прочитались теги:  имя файла
+            }
+
+            if (path != CurrentPath)
+                return;
+
+            tagsLoadedForPath = path;
+            ApplyTrack(info, path);
+        }
+        public void ApplyTrack(TrackInfo? info, string fallbackPath)
+        {
+            TrackTitle = !string.IsNullOrWhiteSpace(info?.Title)
+                ? info.Title
+                : Path.GetFileNameWithoutExtension(fallbackPath);
+
+            if (!string.IsNullOrWhiteSpace(info?.Artist))
+                TrackArtist = info.Artist;
+            else if (!string.IsNullOrWhiteSpace(info?.AlbumArtists))
+                TrackArtist = info.AlbumArtists;
+            else
+                TrackArtist = "Неизвестный исполнитель";
+
+            TrackAlbum = !string.IsNullOrWhiteSpace(info?.Album)
+                ? info.Album
+                : "Неизвестный альбом";
         }
 
         [RelayCommand]
