@@ -5,7 +5,6 @@
     x:Class="Sonara.App.Views.PlayerPanel">
 
     <ContentView.Resources>
-        <!-- Кнопки плеера: при наведении курсора фон темнеет -->
         <Style x:Key="PlayerSecondaryButton" TargetType="Button">
             <Setter Property="BackgroundColor" Value="#39364F" />
             <Setter Property="VisualStateManager.VisualStateGroups">
@@ -53,15 +52,13 @@
             StrokeThickness="1"
             StrokeShape="RoundRectangle 18">
 
-        <Grid ColumnDefinitions="*,*" ColumnSpacing="24">
+        <Grid ColumnDefinitions="440,*" ColumnSpacing="24">
 
-            <!-- Слева: обложка, информация о треке и громкость под ней -->
             <Grid Grid.Column="0"
                   ColumnDefinitions="Auto,*"
                   ColumnSpacing="12"
                   VerticalOptions="Center">
 
-                <!-- обложка со скруглёнными углами; плашка с ♫ видна, пока обложки нет -->
                 <Border Grid.Column="0"
                         WidthRequest="120"
                         HeightRequest="120"
@@ -99,7 +96,6 @@
                         </Label.Text>
                     </Label>
 
-                    <!-- громкость: по левому краю текста, прямо под строкой с исполнителем -->
                     <Grid ColumnDefinitions="Auto,Auto,Auto,Auto"
                           ColumnSpacing="10"
                           Margin="0,8,0,0"
@@ -129,13 +125,11 @@
                 </VerticalStackLayout>
             </Grid>
 
-            <!-- Справа: состояние, ползунок позиции и кнопки по центру под ним -->
             <Grid Grid.Column="1"
                   RowDefinitions="Auto,Auto,Auto"
                   ColumnDefinitions="*,Auto"
                   RowSpacing="10"
                   ColumnSpacing="10"
-                  HorizontalOptions="Start"
                   VerticalOptions="Center">
 
                 <Border Grid.Row="0"
@@ -161,8 +155,7 @@
                         MinimumTrackColor="#8B7CFF"
                         MaximumTrackColor="#484A57"
                         ThumbColor="White"
-                        HeightRequest="32"
-                        WidthRequest="320" />
+                        HeightRequest="32" />
                 <Label Grid.Row="1"
                        Grid.Column="1"
                        Text="{Binding TimeText}"
@@ -170,7 +163,6 @@
                        FontSize="12"
                        VerticalOptions="Center" />
 
-                <!-- та же колонка, что и у ползунка, поэтому кнопки по центру именно под ним -->
                 <HorizontalStackLayout Grid.Row="2"
                                        Grid.Column="0"
                                        Spacing="8"
