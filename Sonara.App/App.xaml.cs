@@ -18,12 +18,82 @@ namespace Sonara.App
             if (path is not null)
                 _player.QueueLaunchFile(path);
 
-            return new Window(new AppShell())
+            var window = new Window(new AppShell())
             {
-                MinimumWidth = 1000,
-                MinimumHeight = 500
+                MinimumWidth = 1200,
+                MinimumHeight = 600
+            };
+
+#if WINDOWS
+            AttachFileDrop(window);
+#endif
+
+            return window;
+        }
+
+        private static readonly string[] SupportedExtensions = { ".mp3", ".flac", ".wav", ".m4a" };
+
+        private static bool IsSupportedAudioFile(string? path)
+            => !string.IsNullOrEmpty(path)
+               && SupportedExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase);
+
+#if WINDOWS
+        private bool _dropAttached;
+
+        private void AttachFileDrop(Window window)
+        {
+            window.Activated += (_, _) =>
+            {
+                if (_dropAttached)
+                    return;
+
+                if (window.Handler?.PlatformView is not Microsoft.UI.Xaml.Window nativeWindow
+                    || nativeWindow.Content is not Microsoft.UI.Xaml.UIElement root)
+                    return;
+
+                _dropAttached = true;
+                root.AllowDrop = true;
+                root.DragOver += OnNativeDragOver;
+                root.Drop += OnNativeDrop;
             };
         }
+
+        private static void OnNativeDragOver(object sender, Microsoft.UI.Xaml.DragEventArgs e)
+        {
+            if (e.DataView.Contains(global::Windows.ApplicationModel.DataTransfer.StandardDataFormats.StorageItems))
+            {
+                e.AcceptedOperation = global::Windows.ApplicationModel.DataTransfer.DataPackageOperation.Copy;
+                e.DragUIOverride.Caption = "Воспроизвести";
+            }
+        }
+
+        private async void OnNativeDrop(object sender, Microsoft.UI.Xaml.DragEventArgs e)
+        {
+            if (!e.DataView.Contains(global::Windows.ApplicationModel.DataTransfer.StandardDataFormats.StorageItems))
+                return;
+
+            var deferral = e.GetDeferral();
+            try
+            {
+                var items = await e.DataView.GetStorageItemsAsync();
+
+                var path = items
+                    .OfType<global::Windows.Storage.StorageFile>()
+                    .Select(f => f.Path)
+                    .FirstOrDefault(IsSupportedAudioFile);
+
+                if (path is not null)
+                    await _player.PlayFileAsync(path);
+            }
+            catch (Exception)
+            {
+            }
+            finally
+            {
+                deferral.Complete();
+            }
+        }
+#endif
 
         private static string? GetOpenedFilePath()
         {
