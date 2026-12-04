@@ -1,4 +1,5 @@
 ﻿using Fakes;
+using Sonara.Audio;
 using Sonara.Core;
 using Sonara.Library;
 using System;
@@ -14,8 +15,8 @@ namespace Sonara.App
         public static IServiceCollection AddSonaraServices(this IServiceCollection s)
         {
             s.AddSingleton<ILibraryRepository, InMemoryLibraryRepository>();  // позже: SqliteLibraryRepository (щас заглушки тут)
-            s.AddSingleton<ITagService, FakeTagService>();                    // позже: AtlTagService
-            s.AddSingleton<IAudioPlayer, FakeAudioPlayer>();                  // позже: NAudioPlayer
+            s.AddSingleton<ITagService, AtlTagService>();
+            s.AddSingleton<IAudioPlayer, NAudioPlayer>();
             s.AddSingleton<ICoverService>(sp => new CoverService(sp.GetRequiredService<ITagService>()));
             return s;
         }

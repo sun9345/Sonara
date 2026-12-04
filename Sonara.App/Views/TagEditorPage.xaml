@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:Sonara.App"
+             x:Class="Sonara.App.TagEditorPage"
+             x:DataType="local:TagEditorViewModel"
+             Shell.PresentationMode="ModalAnimated"
+             Title="Редактор тегов">
+    <Grid Padding="16" RowDefinitions="Auto,*,Auto,Auto" RowSpacing="12">
+        <Label Text="Редактор тегов" FontSize="24" />
+        <ScrollView Grid.Row="1">
+            <VerticalStackLayout Spacing="8" IsEnabled="{Binding CanEdit}">
+                <Label Text="Название" />
+                <Entry Text="{Binding Title, Mode=TwoWay}" />
+                <Label Text="Исполнитель" />
+                <Entry Text="{Binding Artist, Mode=TwoWay}" />
+                <Label Text="Альбом" />
+                <Entry Text="{Binding Album, Mode=TwoWay}" />
+                <Label Text="Исполнитель альбома" />
+                <Entry Text="{Binding AlbumArtists, Mode=TwoWay}" />
+                <Label Text="Жанр" />
+                <Entry Text="{Binding Genre, Mode=TwoWay}" />
+                <Label Text="Год" />
+                <Entry Text="{Binding Year, Mode=TwoWay}" Keyboard="Numeric" />
+                <Label Text="Номер трека" />
+                <Entry Text="{Binding TrackNumber, Mode=TwoWay}" Keyboard="Numeric" />
+                <Label Text="Обложка" />
+                <Image x:Name="CoverImage" HeightRequest="200" Aspect="AspectFit"
+                       SemanticProperties.Description="Обложка трека" />
+                <Label x:Name="NoCoverLabel" Text="Обложка не добавлена" />
+                <Button Text="Выбрать обложку (PNG / JPEG)" Clicked="OnChooseCoverClicked" />
+            </VerticalStackLayout>
+        </ScrollView>
+        <VerticalStackLayout Grid.Row="2" Spacing="8">
+            <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" />
+            <Label Text="{Binding ErrorMessage}"
+                   TextColor="{AppThemeBinding Light=DarkRed, Dark=LightCoral}" />
+            <Button Text="Повторить загрузку" Clicked="OnReloadClicked"
+                    IsEnabled="{Binding CanClose}">
+                <Button.Triggers>
+                    <DataTrigger TargetType="Button" Binding="{Binding IsLoaded}" Value="True">
+                        <Setter Property="IsVisible" Value="False" />
+                    </DataTrigger>
+                </Button.Triggers>
+            </Button>
+        </VerticalStackLayout>
+        <Grid Grid.Row="3" ColumnDefinitions="*,*" ColumnSpacing="12">
+            <Button Text="Выйти без сохранения" Clicked="OnCancelClicked" IsEnabled="{Binding CanClose}" />
+            <Button Grid.Column="1" Text="Сохранить" Clicked="OnSaveClicked" IsEnabled="{Binding CanEdit}" />
+        </Grid>
+    </Grid>
+</ContentPage>

@@ -11,12 +11,18 @@ namespace Sonara.App.ViewModels
     public partial class PlayerViewModel : ObservableObject
     {
         private readonly IAudioPlayer audioPlayer;
-        private Timer? positionTimer;
+        private readonly ITagService tagService;
+        private readonly ICoverService coverService;
+        private CancellationTokenSource? coverCts;
+        private IDispatcherTimer? positionTimer;
         private bool isSeeking;
+        private bool updatingFromPlayer;
 
-        public PlayerViewModel(IAudioPlayer audioPlayer)
+        public PlayerViewModel(IAudioPlayer audioPlayer, ITagService tagService, ICoverService coverService)
         {
             this.audioPlayer = audioPlayer;
+            this.tagService = tagService;
+            this.coverService = coverService;
             audioPlayer.StateChanged += OnPlayerStateChanged;
 
             UpdateStateText();
@@ -46,6 +52,53 @@ namespace Sonara.App.ViewModels
         [ObservableProperty]
         private double sliderMaximum = 1;
 
+        [ObservableProperty]
+        private string trackTitle = "Ничего не играет";
+
+        [ObservableProperty]
+        private string trackArtist = string.Empty;
+
+        [ObservableProperty]
+        private string trackAlbum = string.Empty;
+
+        [ObservableProperty]
+        private ImageSource? coverImage;
+
+        private string? tagsLoadedForPath;
+
+        public string? CurrentPath { get; private set; }
+        private bool playQueued;
+
+        public void QueueLaunchFile(string path)
+        {
+            if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+                return;
+
+            CurrentPath = Path.GetFullPath(path);
+            playQueued = true;
+        }
+
+        public async Task PlayQueuedAsync()
+        {
+            if (!playQueued)
+                return;
+
+            playQueued = false;
+            await PlayCurrentAsync();
+
+
+        }
+
+        public async Task PlayFileAsync(string path)
+        {
+            if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+                return;
+
+            CurrentPath = Path.GetFullPath(path);
+            playQueued = false;
+            await PlayCurrentAsync();
+        }
+
         [RelayCommand]
         private async Task Play()
         {
@@ -55,9 +108,97 @@ namespace Sonara.App.ViewModels
                 return;
             }
 
-            if (audioPlayer.State == PlayerState.Stopped)
+            await PlayCurrentAsync();
+        }
+
+        private async Task PlayCurrentAsync()
+        {
+            if (string.IsNullOrWhiteSpace(CurrentPath))
+                return;
+
+            var path = CurrentPath;
+
+            try
             {
-                await audioPlayer.PlayAsync("test");
+                if (tagsLoadedForPath != path)
+                    await LoadTagsAsync(path);
+
+               
+                if (path != CurrentPath)
+                    return;
+
+                await audioPlayer.PlayAsync(path);
+            }
+            catch (Exception)
+            {
+                
+            }
+        }
+
+        private async Task LoadTagsAsync(string path)
+        {
+            TrackInfo? info = null;
+            try
+            {
+                info = await tagService.ReadAsync(path);
+            }
+            catch (Exception)
+            {
+                // не прочитались теги:  имя файла
+            }
+
+            if (path != CurrentPath)
+                return;
+
+            tagsLoadedForPath = path;
+            ApplyTrack(info, path);
+
+            _ = LoadCoverAsync(info, path);
+        }
+        public void ApplyTrack(TrackInfo? info, string fallbackPath)
+        {
+            TrackTitle = !string.IsNullOrWhiteSpace(info?.Title)
+                ? info.Title
+                : Path.GetFileNameWithoutExtension(fallbackPath);
+
+            if (!string.IsNullOrWhiteSpace(info?.Artist))
+                TrackArtist = info.Artist;
+            else if (!string.IsNullOrWhiteSpace(info?.AlbumArtists))
+                TrackArtist = info.AlbumArtists;
+            else
+                TrackArtist = "Неизвестный исполнитель";
+
+            TrackAlbum = !string.IsNullOrWhiteSpace(info?.Album)
+                ? info.Album
+                : "Неизвестный альбом";
+        }
+
+        private async Task LoadCoverAsync(TrackInfo? info, string path)
+        {
+            coverCts?.Cancel();
+            var cts = coverCts = new CancellationTokenSource();
+            var ct = cts.Token;
+
+            CoverImage = null;
+
+            try
+            {
+                var track = info ?? new TrackInfo(
+                    path, string.Empty, string.Empty, string.Empty,
+                    null, string.Empty, null, string.Empty, TimeSpan.Zero, string.Empty);
+
+                var coverPath = await coverService.GetCoverPathAsync(track, CoverSize.Big, ct);
+                if (coverPath is null || ct.IsCancellationRequested || path != CurrentPath)
+                    return;
+
+                var bytes = await File.ReadAllBytesAsync(coverPath, ct);
+                if (ct.IsCancellationRequested || path != CurrentPath)
+                    return;
+
+                CoverImage = ImageSource.FromStream(() => new MemoryStream(bytes));
+            }
+            catch (Exception)
+            {
             }
         }
 
@@ -75,7 +216,10 @@ namespace Sonara.App.ViewModels
 
         private void OnPlayerStateChanged(object? sender, EventArgs e)
         {
-            MainThread.BeginInvokeOnMainThread(UpdateStateText);
+            if (MainThread.IsMainThread)
+                UpdateStateText();
+            else
+                MainThread.BeginInvokeOnMainThread(UpdateStateText);
         }
 
         partial void OnVolumeChanged(double value)
@@ -106,35 +250,47 @@ namespace Sonara.App.ViewModels
 
         private void StartPositionTimer()
         {
+            var dispatcher = Application.Current?.Dispatcher;
+            if (dispatcher == null)
+                return;
+
             if (positionTimer == null)
             {
-                positionTimer = new Timer(
-                    _ => MainThread.BeginInvokeOnMainThread(UpdateTrackProgress),
-                    null,
-                    0,
-                    250);
+                positionTimer = dispatcher.CreateTimer();
+                positionTimer.Interval = TimeSpan.FromMilliseconds(100);
+                positionTimer.Tick += (_, _) => UpdateTrackProgress();
             }
-            else
-            {
-                positionTimer.Change(0, 250);
-            }
+
+            if (!positionTimer.IsRunning)
+                positionTimer.Start();
         }
 
         private void StopPositionTimer()
         {
-            positionTimer?.Change(Timeout.Infinite, Timeout.Infinite);
+            if (positionTimer?.IsRunning == true)
+                positionTimer.Stop();
         }
 
         private void UpdateTrackProgress()
         {
-            DurationSeconds = audioPlayer.Duration.TotalSeconds;
-            CanSeek = DurationSeconds > 0 && audioPlayer.State != PlayerState.Stopped;
-            SliderMaximum = CanSeek ? DurationSeconds : 1;
+            var duration = audioPlayer.Duration.TotalSeconds;
+            if (double.IsNaN(duration) || double.IsInfinity(duration) || duration < 0)
+                duration = 0;
+
+            var position = audioPlayer.Position.TotalSeconds;
+            if (double.IsNaN(position) || double.IsInfinity(position) || position < 0)
+                position = 0;
+
+            DurationSeconds = duration;
+            CanSeek = duration > 0 && audioPlayer.State != PlayerState.Stopped;
+            SliderMaximum = CanSeek ? Math.Max(duration, 0.001) : 1;
 
             if (!isSeeking)
             {
-                PositionSeconds = audioPlayer.Position.TotalSeconds;
+                updatingFromPlayer = true;
+                PositionSeconds = duration > 0 ? Math.Min(position, duration) : 0;
                 TimeText = $"{FormatTime(PositionSeconds)} / {FormatTime(DurationSeconds)}";
+                updatingFromPlayer = false;
             }
         }
 
@@ -146,6 +302,8 @@ namespace Sonara.App.ViewModels
 
         public void BeginSeeking()
         {
+            if (updatingFromPlayer)
+                return;
             isSeeking = true;
         }
 
@@ -154,8 +312,12 @@ namespace Sonara.App.ViewModels
             if (CanSeek)
                 audioPlayer.Seek(TimeSpan.FromSeconds(seconds));
 
+            updatingFromPlayer = true;
+            PositionSeconds = seconds;
+            TimeText = $"{FormatTime(PositionSeconds)} / {FormatTime(DurationSeconds)}";
+            updatingFromPlayer = false;
+
             isSeeking = false;
-            UpdateTrackProgress();
         }
     }
 }

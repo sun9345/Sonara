@@ -1,5 +1,6 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Sonara.App.ViewModels;
 using Sonara.Core;
 using System;
 using System.Collections.Generic;
@@ -10,7 +11,10 @@ using System.Threading.Tasks;
 
 namespace Sonara.App
 {
-    public partial class LibraryViewModel(ILibraryRepository repository, ICoverService coverService) : ObservableObject
+    public partial class LibraryViewModel(
+        ILibraryRepository repository,
+        ICoverService coverService,
+        PlayerViewModel player) : ObservableObject
     {
         public ObservableCollection<TrackInfo> Tracks { get; } = new();
 
@@ -49,6 +53,14 @@ namespace Sonara.App
                 ? await repository.GetAllTracksAsync()
                 : await repository.SearchAsync(SearchText);
             ShowTracks(tracks);
+        }
+
+        [RelayCommand]
+        private async Task PlayTrackAsync(TrackInfo? track)
+        {
+            if (track is null)
+                return;
+            await player.PlayFileAsync(track.FilePath);
         }
 
         [RelayCommand]
