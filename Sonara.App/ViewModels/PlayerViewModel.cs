@@ -12,14 +12,17 @@ namespace Sonara.App.ViewModels
     {
         private readonly IAudioPlayer audioPlayer;
         private readonly ITagService tagService;
+        private readonly ICoverService coverService;
+        private CancellationTokenSource? coverCts;
         private IDispatcherTimer? positionTimer;
         private bool isSeeking;
         private bool updatingFromPlayer;
 
-        public PlayerViewModel(IAudioPlayer audioPlayer, ITagService tagService)
+        public PlayerViewModel(IAudioPlayer audioPlayer, ITagService tagService, ICoverService coverService)
         {
             this.audioPlayer = audioPlayer;
             this.tagService = tagService;
+            this.coverService = coverService;
             audioPlayer.StateChanged += OnPlayerStateChanged;
 
             UpdateStateText();
@@ -58,6 +61,9 @@ namespace Sonara.App.ViewModels
         [ObservableProperty]
         private string trackAlbum = string.Empty;
 
+        [ObservableProperty]
+        private ImageSource? coverImage;
+
         private string? tagsLoadedForPath;
 
         public string? CurrentPath { get; private set; }
@@ -79,6 +85,8 @@ namespace Sonara.App.ViewModels
 
             playQueued = false;
             await PlayCurrentAsync();
+
+
         }
 
         public async Task PlayFileAsync(string path)
@@ -144,6 +152,8 @@ namespace Sonara.App.ViewModels
 
             tagsLoadedForPath = path;
             ApplyTrack(info, path);
+
+            _ = LoadCoverAsync(info, path);
         }
         public void ApplyTrack(TrackInfo? info, string fallbackPath)
         {
@@ -161,6 +171,35 @@ namespace Sonara.App.ViewModels
             TrackAlbum = !string.IsNullOrWhiteSpace(info?.Album)
                 ? info.Album
                 : "Неизвестный альбом";
+        }
+
+        private async Task LoadCoverAsync(TrackInfo? info, string path)
+        {
+            coverCts?.Cancel();
+            var cts = coverCts = new CancellationTokenSource();
+            var ct = cts.Token;
+
+            CoverImage = null;
+
+            try
+            {
+                var track = info ?? new TrackInfo(
+                    path, string.Empty, string.Empty, string.Empty,
+                    null, string.Empty, null, string.Empty, TimeSpan.Zero, string.Empty);
+
+                var coverPath = await coverService.GetCoverPathAsync(track, CoverSize.Big, ct);
+                if (coverPath is null || ct.IsCancellationRequested || path != CurrentPath)
+                    return;
+
+                var bytes = await File.ReadAllBytesAsync(coverPath, ct);
+                if (ct.IsCancellationRequested || path != CurrentPath)
+                    return;
+
+                CoverImage = ImageSource.FromStream(() => new MemoryStream(bytes));
+            }
+            catch (Exception)
+            {
+            }
         }
 
         [RelayCommand]

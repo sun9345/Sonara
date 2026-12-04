@@ -4,20 +4,143 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     x:Class="Sonara.App.Views.PlayerPanel">
 
+    <ContentView.Resources>
+        <!-- Кнопки плеера: при наведении курсора фон темнеет -->
+        <Style x:Key="PlayerSecondaryButton" TargetType="Button">
+            <Setter Property="BackgroundColor" Value="#39364F" />
+            <Setter Property="VisualStateManager.VisualStateGroups">
+                <VisualStateGroupList>
+                    <VisualStateGroup x:Name="CommonStates">
+                        <VisualState x:Name="Normal">
+                            <VisualState.Setters>
+                                <Setter Property="BackgroundColor" Value="#39364F" />
+                            </VisualState.Setters>
+                        </VisualState>
+                        <VisualState x:Name="PointerOver">
+                            <VisualState.Setters>
+                                <Setter Property="BackgroundColor" Value="#24223A" />
+                            </VisualState.Setters>
+                        </VisualState>
+                    </VisualStateGroup>
+                </VisualStateGroupList>
+            </Setter>
+        </Style>
+
+        <Style x:Key="PlayerPrimaryButton" TargetType="Button">
+            <Setter Property="BackgroundColor" Value="#7567E8" />
+            <Setter Property="VisualStateManager.VisualStateGroups">
+                <VisualStateGroupList>
+                    <VisualStateGroup x:Name="CommonStates">
+                        <VisualState x:Name="Normal">
+                            <VisualState.Setters>
+                                <Setter Property="BackgroundColor" Value="#7567E8" />
+                            </VisualState.Setters>
+                        </VisualState>
+                        <VisualState x:Name="PointerOver">
+                            <VisualState.Setters>
+                                <Setter Property="BackgroundColor" Value="#5A4DC7" />
+                            </VisualState.Setters>
+                        </VisualState>
+                    </VisualStateGroup>
+                </VisualStateGroupList>
+            </Setter>
+        </Style>
+    </ContentView.Resources>
+
     <Border Padding="16,12"
             BackgroundColor="#20212A"
             Stroke="#343642"
             StrokeThickness="1"
             StrokeShape="RoundRectangle 18">
-        <VerticalStackLayout Spacing="10">
-            <Grid ColumnDefinitions="*,Auto" VerticalOptions="Center">
-                <Label Text="СЕЙЧАС В ПЛЕЕРЕ"
-                       FontSize="11"
-                       FontAttributes="Bold"
-                       CharacterSpacing="1.2"
-                       TextColor="#9B9EAF"
-                       VerticalOptions="Center" />
-                <Border Grid.Column="1"
+
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="24">
+
+            <!-- Слева: обложка, информация о треке и громкость под ней -->
+            <Grid Grid.Column="0"
+                  ColumnDefinitions="Auto,*"
+                  ColumnSpacing="12"
+                  VerticalOptions="Center">
+
+                <!-- обложка со скруглёнными углами; плашка с ♫ видна, пока обложки нет -->
+                <Border Grid.Column="0"
+                        WidthRequest="120"
+                        HeightRequest="120"
+                        Padding="0"
+                        BackgroundColor="#292B37"
+                        StrokeThickness="0"
+                        StrokeShape="RoundRectangle 16"
+                        VerticalOptions="Center">
+                    <Grid>
+                        <Label Text="♫"
+                               FontSize="44"
+                               TextColor="#6F6A9E"
+                               HorizontalOptions="Center"
+                               VerticalOptions="Center" />
+                        <Image Source="{Binding CoverImage}" Aspect="AspectFit" />
+                    </Grid>
+                </Border>
+
+                <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                    <Label Text="{Binding TrackTitle}"
+                           FontSize="17"
+                           FontAttributes="Bold"
+                           TextColor="#F2F2F8"
+                           LineBreakMode="TailTruncation"
+                           MaxLines="1" />
+                    <Label FontSize="13"
+                           TextColor="#8E90A3"
+                           LineBreakMode="TailTruncation"
+                           MaxLines="1">
+                        <Label.Text>
+                            <MultiBinding StringFormat="{}{0} | {1}">
+                                <Binding Path="TrackArtist" />
+                                <Binding Path="TrackAlbum" />
+                            </MultiBinding>
+                        </Label.Text>
+                    </Label>
+
+                    <!-- громкость: по левому краю текста, прямо под строкой с исполнителем -->
+                    <Grid ColumnDefinitions="Auto,Auto,Auto,Auto"
+                          ColumnSpacing="10"
+                          Margin="0,8,0,0"
+                          HorizontalOptions="Start"
+                          VerticalOptions="Center">
+                        <Label Grid.Column="0" Text="♫" FontSize="18" TextColor="#BDB4FF" VerticalOptions="Center" />
+                        <Label Grid.Column="1" Text="Громкость" FontSize="13" TextColor="#D5D5DF" VerticalOptions="Center" />
+                        <Slider x:Name="VolumeSlider"
+                                Grid.Column="2"
+                                Minimum="0"
+                                Maximum="1"
+                                Value="{Binding Volume, Mode=TwoWay}"
+                                ValueChanged="OnVolumeSliderValueChanged"
+                                MinimumTrackColor="#8B7CFF"
+                                MaximumTrackColor="#484A57"
+                                ThumbColor="White"
+                                HeightRequest="38"
+                                WidthRequest="120" />
+                        <Label Grid.Column="3"
+                               Text="{Binding VolumeText}"
+                               WidthRequest="42"
+                               HorizontalTextAlignment="End"
+                               FontSize="12"
+                               TextColor="#B6B7C4"
+                               VerticalOptions="Center" />
+                    </Grid>
+                </VerticalStackLayout>
+            </Grid>
+
+            <!-- Справа: состояние, ползунок позиции и кнопки по центру под ним -->
+            <Grid Grid.Column="1"
+                  RowDefinitions="Auto,Auto,Auto"
+                  ColumnDefinitions="*,Auto"
+                  RowSpacing="10"
+                  ColumnSpacing="10"
+                  HorizontalOptions="Start"
+                  VerticalOptions="Center">
+
+                <Border Grid.Row="0"
+                        Grid.ColumnSpan="2"
+                        HorizontalOptions="Start"
                         Padding="10,4"
                         BackgroundColor="#292B37"
                         StrokeThickness="0"
@@ -26,30 +149,9 @@
                            FontSize="12"
                            TextColor="#D9D7FF" />
                 </Border>
-            </Grid>
 
-            <VerticalStackLayout Spacing="2">
-                <Label Text="{Binding TrackTitle}"
-                       FontSize="17"
-                       FontAttributes="Bold"
-                       TextColor="#F2F2F8"
-                       LineBreakMode="TailTruncation"
-                       MaxLines="1" />
-                <Label FontSize="13"
-                       TextColor="#8E90A3"
-                       LineBreakMode="TailTruncation"
-                       MaxLines="1">
-                    <Label.Text>
-                        <MultiBinding StringFormat="{}{0} | {1}">
-                            <Binding Path="TrackArtist" />
-                            <Binding Path="TrackAlbum" />
-                        </MultiBinding>
-                    </Label.Text>
-                </Label>
-            </VerticalStackLayout>
-            
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                <Slider Grid.Column="0"
+                <Slider Grid.Row="1"
+                        Grid.Column="0"
                         Minimum="0"
                         Maximum="{Binding SliderMaximum}"
                         Value="{Binding PositionSeconds, Mode=TwoWay}"
@@ -59,42 +161,20 @@
                         MinimumTrackColor="#8B7CFF"
                         MaximumTrackColor="#484A57"
                         ThumbColor="White"
-                        HeightRequest="32" />
-                <Label Grid.Column="1"
+                        HeightRequest="32"
+                        WidthRequest="320" />
+                <Label Grid.Row="1"
+                       Grid.Column="1"
                        Text="{Binding TimeText}"
                        TextColor="#B6B7C4"
                        FontSize="12"
                        VerticalOptions="Center" />
-            </Grid>
 
-            <Grid ColumnDefinitions="*,Auto,*" ColumnSpacing="12" VerticalOptions="Center">
-                <Grid Grid.Column="0"
-                      ColumnDefinitions="Auto,Auto,*,Auto"
-                      ColumnSpacing="10"
-                      VerticalOptions="Center">
-                    <Label Grid.Column="0" Text="♫" FontSize="18" TextColor="#BDB4FF" VerticalOptions="Center" />
-                    <Label Grid.Column="1" Text="Громкость" FontSize="13" TextColor="#D5D5DF" VerticalOptions="Center" />
-                    <Slider x:Name="VolumeSlider"
-                            Grid.Column="2"
-                            Minimum="0"
-                            Maximum="1"
-                            Value="{Binding Volume, Mode=TwoWay}"
-                            ValueChanged="OnVolumeSliderValueChanged"
-                            MinimumTrackColor="#8B7CFF"
-                            MaximumTrackColor="#484A57"
-                            ThumbColor="White"
-                            HeightRequest="38"
-                            MinimumWidthRequest="100" />
-                    <Label Grid.Column="3"
-                           Text="{Binding VolumeText}"
-                           WidthRequest="42"
-                           HorizontalTextAlignment="End"
-                           FontSize="12"
-                           TextColor="#B6B7C4"
-                           VerticalOptions="Center" />
-                </Grid>
-
-                <HorizontalStackLayout Grid.Column="1" Spacing="8" HorizontalOptions="Center">
+                <!-- та же колонка, что и у ползунка, поэтому кнопки по центру именно под ним -->
+                <HorizontalStackLayout Grid.Row="2"
+                                       Grid.Column="0"
+                                       Spacing="8"
+                                       HorizontalOptions="Center">
                     <Button Text="|◀"
                             IsEnabled="False"
                             FontSize="15"
@@ -107,10 +187,10 @@
                             MinimumWidthRequest="44"
                             MinimumHeightRequest="44" />
                     <Button Text="Ⅱ"
+                            Style="{StaticResource PlayerSecondaryButton}"
                             Command="{Binding PauseCommand}"
                             FontSize="17"
                             TextColor="White"
-                            BackgroundColor="#39364F"
                             CornerRadius="24"
                             Padding="0"
                             WidthRequest="48"
@@ -118,10 +198,10 @@
                             MinimumWidthRequest="48"
                             MinimumHeightRequest="48" />
                     <Button Text="▶"
+                            Style="{StaticResource PlayerPrimaryButton}"
                             Command="{Binding PlayCommand}"
                             FontSize="17"
                             TextColor="White"
-                            BackgroundColor="#7567E8"
                             CornerRadius="24"
                             Padding="0"
                             WidthRequest="48"
@@ -129,10 +209,10 @@
                             MinimumWidthRequest="48"
                             MinimumHeightRequest="48" />
                     <Button Text="■"
+                            Style="{StaticResource PlayerSecondaryButton}"
                             Command="{Binding StopCommand}"
                             FontSize="15"
                             TextColor="#E4DFFF"
-                            BackgroundColor="#39364F"
                             CornerRadius="22"
                             Padding="0"
                             WidthRequest="44"
@@ -151,8 +231,8 @@
                             MinimumWidthRequest="44"
                             MinimumHeightRequest="44" />
                 </HorizontalStackLayout>
-                <BoxView Grid.Column="2" Opacity="0" />
             </Grid>
-        </VerticalStackLayout>
+        </Grid>
     </Border>
 </ContentView>
+ 
