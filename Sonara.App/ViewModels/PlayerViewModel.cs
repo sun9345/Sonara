@@ -32,6 +32,9 @@ namespace Sonara.App.ViewModels
         private string stateText = "Остановлено";
 
         [ObservableProperty]
+        private string playPauseText = "▶";
+
+        [ObservableProperty]
         private double volume;
 
         [ObservableProperty]
@@ -103,15 +106,20 @@ namespace Sonara.App.ViewModels
         }
 
         [RelayCommand]
-        private async Task Play()
+        private async Task TogglePlayPause()
         {
-            if (audioPlayer.State == PlayerState.Paused)
+            switch (audioPlayer.State)
             {
-                audioPlayer.Resume();
-                return;
+                case PlayerState.Played:
+                    audioPlayer.Pause();
+                    break;
+                case PlayerState.Paused:
+                    audioPlayer.Resume();
+                    break;
+                default:
+                    await PlayCurrentAsync();
+                    break;
             }
-
-            await PlayCurrentAsync();
         }
 
         private async Task PlayCurrentAsync()
@@ -126,7 +134,7 @@ namespace Sonara.App.ViewModels
                 if (tagsLoadedForPath != path)
                     await LoadTagsAsync(path);
 
-               
+
                 if (path != CurrentPath)
                     return;
 
@@ -134,7 +142,7 @@ namespace Sonara.App.ViewModels
             }
             catch (Exception)
             {
-                
+
             }
         }
 
@@ -207,18 +215,6 @@ namespace Sonara.App.ViewModels
             }
         }
 
-        [RelayCommand]
-        private void Pause()
-        {
-            audioPlayer.Pause();
-        }
-
-        [RelayCommand]
-        private void Stop()
-        {
-            audioPlayer.Stop();
-        }
-
         private void OnPlayerStateChanged(object? sender, EventArgs e)
         {
             if (MainThread.IsMainThread)
@@ -242,6 +238,8 @@ namespace Sonara.App.ViewModels
                 PlayerState.Paused => "Пауза",
                 _ => "Остановлено"
             };
+
+            PlayPauseText = audioPlayer.State == PlayerState.Played ? "Ⅱ" : "▶";
 
             Volume = Math.Clamp(audioPlayer.Volume, 0f, 1f);
 
