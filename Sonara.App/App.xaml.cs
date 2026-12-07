@@ -20,8 +20,8 @@ namespace Sonara.App
 
             var window = new Window(new AppShell())
             {
-                MinimumWidth = 1200,
-                MinimumHeight = 600
+                MinimumWidth = 1000,
+                MinimumHeight = 500
             };
 
 #if WINDOWS
