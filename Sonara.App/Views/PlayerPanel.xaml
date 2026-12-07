@@ -1,0 +1,254 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    x:Class="Sonara.App.Views.PlayerPanel">
+
+    <ContentView.Resources>
+        <Style x:Key="PlayerSecondaryButton" TargetType="Button">
+            <Setter Property="BackgroundColor" Value="#39364F" />
+            <Setter Property="VisualStateManager.VisualStateGroups">
+                <VisualStateGroupList>
+                    <VisualStateGroup x:Name="CommonStates">
+                        <VisualState x:Name="Normal">
+                            <VisualState.Setters>
+                                <Setter Property="BackgroundColor" Value="#39364F" />
+                            </VisualState.Setters>
+                        </VisualState>
+                        <VisualState x:Name="PointerOver">
+                            <VisualState.Setters>
+                                <Setter Property="BackgroundColor" Value="#24223A" />
+                            </VisualState.Setters>
+                        </VisualState>
+                    </VisualStateGroup>
+                </VisualStateGroupList>
+            </Setter>
+        </Style>
+
+        <Style x:Key="PlayerPrimaryButton" TargetType="Button">
+            <Setter Property="BackgroundColor" Value="#7567E8" />
+            <Setter Property="VisualStateManager.VisualStateGroups">
+                <VisualStateGroupList>
+                    <VisualStateGroup x:Name="CommonStates">
+                        <VisualState x:Name="Normal">
+                            <VisualState.Setters>
+                                <Setter Property="BackgroundColor" Value="#7567E8" />
+                            </VisualState.Setters>
+                        </VisualState>
+                        <VisualState x:Name="PointerOver">
+                            <VisualState.Setters>
+                                <Setter Property="BackgroundColor" Value="#5A4DC7" />
+                            </VisualState.Setters>
+                        </VisualState>
+                    </VisualStateGroup>
+                </VisualStateGroupList>
+            </Setter>
+        </Style>
+
+        <Style x:Key="PlayerIconButton" TargetType="Button">
+            <Setter Property="BackgroundColor" Value="#30313D" />
+            <Setter Property="TextColor" Value="#E4DFFF" />
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="CornerRadius" Value="16" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="WidthRequest" Value="32" />
+            <Setter Property="HeightRequest" Value="32" />
+            <Setter Property="MinimumWidthRequest" Value="32" />
+            <Setter Property="MinimumHeightRequest" Value="32" />
+            <Setter Property="VisualStateManager.VisualStateGroups">
+                <VisualStateGroupList>
+                    <VisualStateGroup x:Name="CommonStates">
+                        <VisualState x:Name="Normal">
+                            <VisualState.Setters>
+                                <Setter Property="BackgroundColor" Value="#30313D" />
+                            </VisualState.Setters>
+                        </VisualState>
+                        <VisualState x:Name="PointerOver">
+                            <VisualState.Setters>
+                                <Setter Property="BackgroundColor" Value="#24252E" />
+                            </VisualState.Setters>
+                        </VisualState>
+                        <VisualState x:Name="Disabled">
+                            <VisualState.Setters>
+                                <Setter Property="BackgroundColor" Value="#272832" />
+                                <Setter Property="TextColor" Value="#6A6C7A" />
+                            </VisualState.Setters>
+                        </VisualState>
+                    </VisualStateGroup>
+                </VisualStateGroupList>
+            </Setter>
+        </Style>
+    </ContentView.Resources>
+
+    <Border Padding="16,12"
+            BackgroundColor="#20212A"
+            Stroke="#343642"
+            StrokeThickness="1"
+            StrokeShape="RoundRectangle 18">
+
+        <Grid ColumnDefinitions="440,*" ColumnSpacing="24">
+
+            <Grid Grid.Column="0"
+                  ColumnDefinitions="Auto,*"
+                  ColumnSpacing="12"
+                  VerticalOptions="Center">
+
+                <Border Grid.Column="0"
+                        WidthRequest="120"
+                        HeightRequest="120"
+                        Padding="0"
+                        BackgroundColor="#292B37"
+                        StrokeThickness="0"
+                        StrokeShape="RoundRectangle 16"
+                        VerticalOptions="Center">
+                    <Grid>
+                        <Label Text="♫"
+                               FontSize="44"
+                               TextColor="#6F6A9E"
+                               HorizontalOptions="Center"
+                               VerticalOptions="Center" />
+                        <Image Source="{Binding CoverImage}" Aspect="AspectFit" />
+                    </Grid>
+                </Border>
+
+                <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <Label Grid.Column="0"
+                               Text="{Binding TrackTitle}"
+                               ToolTipProperties.Text="{Binding TrackTooltip}"
+                               FontSize="17"
+                               FontAttributes="Bold"
+                               TextColor="#F2F2F8"
+                               LineBreakMode="TailTruncation"
+                               MaxLines="1"
+                               VerticalOptions="Center" />
+                        <Button Grid.Column="1"
+                                Text="⋯"
+                                Style="{StaticResource PlayerIconButton}"
+                                Command="{Binding EditTagsCommand}"
+                                ToolTipProperties.Text="Редактировать теги"
+                                VerticalOptions="Center" />
+                    </Grid>
+                    <Label FontSize="13"
+                           ToolTipProperties.Text="{Binding TrackTooltip}"
+                           TextColor="#8E90A3"
+                           LineBreakMode="TailTruncation"
+                           MaxLines="1">
+                        <Label.Text>
+                            <MultiBinding StringFormat="{}{0} | {1}">
+                                <Binding Path="TrackArtist" />
+                                <Binding Path="TrackAlbum" />
+                            </MultiBinding>
+                        </Label.Text>
+                    </Label>
+
+                    <Grid ColumnDefinitions="Auto,Auto,Auto,Auto"
+                          ColumnSpacing="10"
+                          Margin="0,8,0,0"
+                          HorizontalOptions="Start"
+                          VerticalOptions="Center">
+                        <Label Grid.Column="0" Text="♫" FontSize="18" TextColor="#BDB4FF" VerticalOptions="Center" />
+                        <Label Grid.Column="1" Text="Громкость" FontSize="13" TextColor="#D5D5DF" VerticalOptions="Center" />
+                        <Slider x:Name="VolumeSlider"
+                                Grid.Column="2"
+                                Minimum="0"
+                                Maximum="1"
+                                Value="{Binding Volume, Mode=TwoWay}"
+                                ValueChanged="OnVolumeSliderValueChanged"
+                                MinimumTrackColor="#8B7CFF"
+                                MaximumTrackColor="#484A57"
+                                ThumbColor="White"
+                                HeightRequest="38"
+                                WidthRequest="120" />
+                        <Label Grid.Column="3"
+                               Text="{Binding VolumeText}"
+                               WidthRequest="42"
+                               HorizontalTextAlignment="End"
+                               FontSize="12"
+                               TextColor="#B6B7C4"
+                               VerticalOptions="Center" />
+                    </Grid>
+                </VerticalStackLayout>
+            </Grid>
+
+            <Grid Grid.Column="1"
+                  RowDefinitions="Auto,Auto,Auto"
+                  ColumnDefinitions="*,Auto"
+                  RowSpacing="10"
+                  ColumnSpacing="10"
+                  VerticalOptions="Center">
+
+                <Border Grid.Row="0"
+                        Grid.ColumnSpan="2"
+                        HorizontalOptions="Start"
+                        Padding="10,4"
+                        BackgroundColor="#292B37"
+                        StrokeThickness="0"
+                        StrokeShape="RoundRectangle 12">
+                    <Label Text="{Binding StateText}"
+                           FontSize="12"
+                           TextColor="#D9D7FF" />
+                </Border>
+
+                <Slider Grid.Row="1"
+                        Grid.Column="0"
+                        Minimum="0"
+                        Maximum="{Binding SliderMaximum}"
+                        Value="{Binding PositionSeconds, Mode=TwoWay}"
+                        IsEnabled="{Binding CanSeek}"
+                        DragStarted="OnSeekSliderDragStarted"
+                        DragCompleted="OnSeekSliderDragCompleted"
+                        MinimumTrackColor="#8B7CFF"
+                        MaximumTrackColor="#484A57"
+                        ThumbColor="White"
+                        HeightRequest="32" />
+                <Label Grid.Row="1"
+                       Grid.Column="1"
+                       Text="{Binding TimeText}"
+                       TextColor="#B6B7C4"
+                       FontSize="12"
+                       VerticalOptions="Center" />
+
+                <HorizontalStackLayout Grid.Row="2"
+                                       Grid.Column="0"
+                                       Spacing="8"
+                                       HorizontalOptions="Center">
+                    <Button Text="|◀"
+                            IsEnabled="False"
+                            FontSize="15"
+                            TextColor="#B8B9C8"
+                            BackgroundColor="#30313D"
+                            CornerRadius="22"
+                            Padding="0"
+                            WidthRequest="44"
+                            HeightRequest="44"
+                            MinimumWidthRequest="44"
+                            MinimumHeightRequest="44" />
+                    <Button Text="{Binding PlayPauseText}"
+                            Style="{StaticResource PlayerPrimaryButton}"
+                            Command="{Binding TogglePlayPauseCommand}"
+                            FontSize="18"
+                            TextColor="White"
+                            CornerRadius="26"
+                            Padding="0"
+                            WidthRequest="52"
+                            HeightRequest="52"
+                            MinimumWidthRequest="52"
+                            MinimumHeightRequest="52" />
+                    <Button Text="▶|"
+                            IsEnabled="False"
+                            FontSize="15"
+                            TextColor="#B8B9C8"
+                            BackgroundColor="#30313D"
+                            CornerRadius="22"
+                            Padding="0"
+                            WidthRequest="44"
+                            HeightRequest="44"
+                            MinimumWidthRequest="44"
+                            MinimumHeightRequest="44" />
+                </HorizontalStackLayout>
+            </Grid>
+        </Grid>
+    </Border>
+</ContentView>
+ 

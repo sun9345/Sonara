@@ -6,10 +6,11 @@ using System.Threading.Tasks;
 
 namespace Sonara.Core
 {
-    public interface IAudioPlayer
+    public interface IAudioPlayer : IDisposable
     {
         PlayerState State { get; }
         TimeSpan Position { get; }
+        TimeSpan Duration { get; }
         float Volume { get; set; }
         event EventHandler? StateChanged;
         event EventHandler? TrackEnded;
