@@ -65,7 +65,19 @@ public partial class TagEditorPage : ContentPage, IQueryAttributable
     private async void OnSaveClicked(object? sender, EventArgs e)
     {
         if (closing) return;
-        if (await viewModel.SaveAsync()) await CloseAsync();
+        if (!await viewModel.SaveAsync()) return;
+
+        var deferred = viewModel.LastSaveDeferred;
+        await CloseAsync();
+
+        if (deferred)
+        {
+            await Shell.Current.DisplayAlert(
+                "Теги сохранены",
+                "Этот трек сейчас открыт в плеере, поэтому изменения будут записаны в файл после остановки трека " +
+                "(когда он доиграет или будет включён другой). В панели плеера они уже видны.",
+                "OK");
+        }
     }
 
     private async void OnCancelClicked(object? sender, EventArgs e)

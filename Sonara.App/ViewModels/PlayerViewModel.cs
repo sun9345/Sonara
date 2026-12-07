@@ -70,6 +70,17 @@ namespace Sonara.App.ViewModels
         [ObservableProperty]
         private ImageSource? coverImage;
 
+        [ObservableProperty]
+        [NotifyCanExecuteChangedFor(nameof(EditTagsCommand))]
+        private bool hasTrack;
+
+        private TrackInfo? currentTrackInfo;
+
+        public sealed record PendingTagEdit(TrackInfo Tags, byte[]? Cover, string CoverMimeType);
+
+        private readonly Dictionary<string, PendingTagEdit> pendingTagEdits = new(StringComparer.OrdinalIgnoreCase);
+        private bool applyingPendingEdits;
+
         private string? tagsLoadedForPath;
 
         public string? CurrentPath { get; private set; }
@@ -139,6 +150,8 @@ namespace Sonara.App.ViewModels
                     return;
 
                 await audioPlayer.PlayAsync(path);
+
+                _ = ApplyPendingTagEditsAsync();
             }
             catch (Exception)
             {
@@ -184,6 +197,143 @@ namespace Sonara.App.ViewModels
                 : "Неизвестный альбом";
 
             TrackTooltip = $"{TrackTitle}{Environment.NewLine}{TrackArtist} | {TrackAlbum}";
+
+            currentTrackInfo = info ?? CreateBlankTrack(fallbackPath);
+            HasTrack = true;
+        }
+
+        private static TrackInfo CreateBlankTrack(string path) => new(
+            path, string.Empty, string.Empty, string.Empty,
+            null, string.Empty, null, string.Empty, TimeSpan.Zero, string.Empty);
+
+        private bool CanEditTags() => HasTrack;
+
+        [RelayCommand(CanExecute = nameof(CanEditTags))]
+        private async Task EditTags()
+        {
+            if (currentTrackInfo is null)
+                return;
+
+            try
+            {
+                await Shell.Current.GoToAsync(nameof(TagEditorPage), new Dictionary<string, object>
+                {
+                    ["Track"] = currentTrackInfo
+                });
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        /// <summary>
+        /// Файл сейчас открыт плеером (играет или на паузе), писать в него теги нельзя.
+        /// </summary>
+        public bool IsFileLocked(string path)
+            => audioPlayer.State != PlayerState.Stopped
+               && CurrentPath is not null
+               && string.Equals(CurrentPath, Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase);
+
+        public PendingTagEdit? GetPendingTagEdit(string path)
+            => pendingTagEdits.TryGetValue(Path.GetFullPath(path), out var edit) ? edit : null;
+
+        /// <summary>
+        /// Запоминает правки тегов, чтобы записать их в файл, когда плеер его отпустит.
+        /// </summary>
+        public void QueueTagWrite(TrackInfo tags, byte[]? cover, string coverMimeType)
+        {
+            var path = Path.GetFullPath(tags.FilePath);
+
+            if (cover is null && pendingTagEdits.TryGetValue(path, out var previous))
+            {
+                cover = previous.Cover;
+                coverMimeType = previous.CoverMimeType;
+            }
+
+            pendingTagEdits[path] = new PendingTagEdit(tags with { FilePath = path }, cover, coverMimeType);
+
+            if (string.Equals(path, CurrentPath, StringComparison.OrdinalIgnoreCase))
+            {
+                ApplyTrack(tags, path);
+
+                if (cover is { Length: > 0 })
+                {
+                    var bytes = cover;
+                    CoverImage = ImageSource.FromStream(() => new MemoryStream(bytes));
+                }
+            }
+        }
+
+        /// <summary>
+        /// Вызывается при закрытии окна: отпускает файл и дописывает отложенные теги,
+        /// чтобы правки не терялись, если программу закрыли до остановки трека.
+        /// </summary>
+        public void FlushPendingTagEditsOnExit()
+        {
+            if (pendingTagEdits.Count == 0)
+                return;
+
+            StopPositionTimer();
+            audioPlayer.StateChanged -= OnPlayerStateChanged;
+
+            try { audioPlayer.Stop(); } catch (Exception) { }
+            try { audioPlayer.Dispose(); } catch (Exception) { }
+
+            foreach (var (path, edit) in pendingTagEdits.ToList())
+            {
+                try
+                {
+                    tagService.WriteAsync(path, edit.Tags).GetAwaiter().GetResult();
+                    if (edit.Cover is { Length: > 0 })
+                        tagService.WriteCoverAsync(path, edit.Cover, edit.CoverMimeType).GetAwaiter().GetResult();
+
+                    pendingTagEdits.Remove(path);
+                }
+                catch (Exception)
+                {
+                }
+            }
+        }
+
+        private async Task ApplyPendingTagEditsAsync()
+        {
+            if (applyingPendingEdits || pendingTagEdits.Count == 0)
+                return;
+
+            applyingPendingEdits = true;
+            try
+            {
+                for (var attempt = 0; attempt < 4 && pendingTagEdits.Count > 0; attempt++)
+                {
+                    if (attempt > 0)
+                        await Task.Delay(500);
+
+                    foreach (var (path, edit) in pendingTagEdits.ToList())
+                    {
+                        if (IsFileLocked(path))
+                            continue;
+
+                        try
+                        {
+                            await tagService.WriteAsync(path, edit.Tags);
+                            if (edit.Cover is { Length: > 0 })
+                                await tagService.WriteCoverAsync(path, edit.Cover, edit.CoverMimeType);
+
+                            pendingTagEdits.Remove(path);
+                        }
+                        catch (Exception)
+                        {
+                        }
+                    }
+
+                    if (pendingTagEdits.Keys.All(IsFileLocked))
+                        break;
+                }
+            }
+            finally
+            {
+                applyingPendingEdits = false;
+            }
         }
 
         private async Task LoadCoverAsync(TrackInfo? info, string path)
@@ -196,9 +346,7 @@ namespace Sonara.App.ViewModels
 
             try
             {
-                var track = info ?? new TrackInfo(
-                    path, string.Empty, string.Empty, string.Empty,
-                    null, string.Empty, null, string.Empty, TimeSpan.Zero, string.Empty);
+                var track = info ?? CreateBlankTrack(path);
 
                 var coverPath = await coverService.GetCoverPathAsync(track, CoverSize.Big, ct);
                 if (coverPath is null || ct.IsCancellationRequested || path != CurrentPath)
@@ -249,6 +397,9 @@ namespace Sonara.App.ViewModels
                 StopPositionTimer();
 
             UpdateTrackProgress();
+
+            if (pendingTagEdits.Count > 0)
+                _ = ApplyPendingTagEditsAsync();
         }
 
         private void StartPositionTimer()

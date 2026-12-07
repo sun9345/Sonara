@@ -1,10 +1,11 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using Sonara.App.ViewModels;
 using Sonara.Core;
 using System.Globalization;
 
 namespace Sonara.App;
 
-public partial class TagEditorViewModel(ITagService tagService) : ObservableObject
+public partial class TagEditorViewModel(ITagService tagService, PlayerViewModel player) : ObservableObject
 {
     public const int MaxCoverBytes = 10 * 1024 * 1024;
     private TrackInfo? original;
@@ -33,6 +34,8 @@ public partial class TagEditorViewModel(ITagService tagService) : ObservableObje
     public bool CanEdit => IsLoaded && !IsBusy;
     public bool CanClose => !IsBusy;
 
+    public bool LastSaveDeferred { get; private set; }
+
     public async Task LoadAsync(TrackInfo? track)
     {
         if (IsBusy) return;
@@ -52,6 +55,14 @@ public partial class TagEditorViewModel(ITagService tagService) : ObservableObje
         {
             var tags = await tagService.ReadAsync(track.FilePath);
             var cover = await tagService.ReadCoverAsync(track.FilePath);
+
+            var pending = player.GetPendingTagEdit(track.FilePath);
+            if (pending is not null)
+            {
+                tags = pending.Tags;
+                cover = pending.Cover ?? cover;
+            }
+
             // The navigation parameter identifies the file; metadata must not redirect writes.
             original = tags with { FilePath = track.FilePath };
             Title = tags.Title;
@@ -105,6 +116,7 @@ public partial class TagEditorViewModel(ITagService tagService) : ObservableObje
     {
         if (!CanEdit || original == null) return false;
         ErrorMessage = "";
+        LastSaveDeferred = false;
         if (!TryReadNumber(Year, 1, 9999, out var parsedYear)
             || !TryReadNumber(TrackNumber, 1, int.MaxValue, out var parsedTrackNumber))
         {
@@ -114,10 +126,24 @@ public partial class TagEditorViewModel(ITagService tagService) : ObservableObje
 
         var tags = original with
         {
-            Title = Title.Trim(), Artist = Artist.Trim(), Album = Album.Trim(),
-            AlbumArtists = AlbumArtists.Trim(), Genre = Genre.Trim(),
-            Year = parsedYear, TrackNumber = parsedTrackNumber
+            Title = Title.Trim(),
+            Artist = Artist.Trim(),
+            Album = Album.Trim(),
+            AlbumArtists = AlbumArtists.Trim(),
+            Genre = Genre.Trim(),
+            Year = parsedYear,
+            TrackNumber = parsedTrackNumber
         };
+
+        if (player.IsFileLocked(original.FilePath))
+        {
+            player.QueueTagWrite(tags, coverChanged ? CoverData : null, coverMimeType);
+            original = tags;
+            coverChanged = false;
+            LastSaveDeferred = true;
+            return true;
+        }
+
         IsBusy = true;
         var tagsWritten = false;
         try

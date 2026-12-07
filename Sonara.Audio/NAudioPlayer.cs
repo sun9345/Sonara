@@ -19,6 +19,7 @@ namespace Sonara.Audio
         private bool _disposed;
         private TimeSpan _positionOrigin;
         private long _deviceBytesAtOrigin;
+        private TimeSpan _duration;
 
         static NAudioPlayer()
         {
@@ -61,19 +62,19 @@ namespace Sonara.Audio
                 }
             }
         }
-        public TimeSpan Duration => _audioFile?.TotalTime ?? TimeSpan.Zero;
+        public TimeSpan Duration => _audioFile?.TotalTime ?? _duration;
 
-        public float Volume 
-        { 
+        public float Volume
+        {
             get => _volume;
-            set 
-            { 
+            set
+            {
                 _volume = Math.Clamp(value, 0.0f, 1.0f);
                 if (_audioFile != null)
                 {
                     _audioFile.Volume = _volume;
                 }
-            } 
+            }
         }
 
         public event EventHandler? StateChanged;
@@ -119,17 +120,39 @@ namespace Sonara.Audio
             if (_disposed)
                 return;
 
+            var stopRequested = _stopRequested;
+            _stopRequested = false;
+
+            ReleaseCurrentFile();
+
             _state = PlayerState.Stopped;
             StateChanged?.Invoke(this, EventArgs.Empty);
 
-            if(_stopRequested)
-            {
-                _stopRequested = false;
+            if (stopRequested)
                 return;
-            }
 
             if (e.Exception == null)
                 TrackEnded?.Invoke(this, EventArgs.Empty);
+        }
+
+        /// <summary>
+        /// Останавливает вывод и закрывает устройство и файл. После вызова файл свободен для записи.
+        /// </summary>
+        private void ReleaseCurrentFile()
+        {
+            var device = _outputDevice;
+            var file = _audioFile;
+            _outputDevice = null;
+            _audioFile = null;
+
+            if (device != null)
+            {
+                device.PlaybackStopped -= OnPlaybackStopped;
+                try { device.Stop(); } catch { }
+                device.Dispose();
+            }
+
+            file?.Dispose();
         }
 
         public Task PlayAsync(string path)
@@ -138,7 +161,7 @@ namespace Sonara.Audio
                 throw new ObjectDisposedException(nameof(NAudioPlayer));
 
             if (string.IsNullOrWhiteSpace(path))
-                throw new ArgumentNullException("Путь к аудиофайлу не может быть пустым.",nameof(path));
+                throw new ArgumentNullException("Путь к аудиофайлу не может быть пустым.", nameof(path));
 
             AudioFileReader? newAudioFile = null;
             WaveOut? newOutputDevice = null;
@@ -168,6 +191,7 @@ namespace Sonara.Audio
             _audioFile = null;
             _audioFile = newAudioFile;
             _outputDevice = newOutputDevice;
+            _duration = newAudioFile.TotalTime;
             _stopRequested = false;
             _positionOrigin = TimeSpan.Zero;
             _deviceBytesAtOrigin = 0;
@@ -177,7 +201,7 @@ namespace Sonara.Audio
             {
                 newOutputDevice.Play();
             }
-            catch 
+            catch
             {
                 newOutputDevice.PlaybackStopped -= OnPlaybackStopped;
                 newOutputDevice.Dispose();
@@ -248,11 +272,9 @@ namespace Sonara.Audio
             if (_outputDevice == null)
                 return;
 
-            _stopRequested = true;
-            _outputDevice.Stop();
+            _stopRequested = false;
+            ReleaseCurrentFile();
 
-            if (_audioFile != null)
-                _audioFile.CurrentTime = TimeSpan.Zero;
             _positionOrigin = TimeSpan.Zero;
             _deviceBytesAtOrigin = 0;
             _state = PlayerState.Stopped;

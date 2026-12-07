@@ -20,9 +20,11 @@ namespace Sonara.App
 
             var window = new Window(new AppShell())
             {
-                MinimumWidth = 1000,
-                MinimumHeight = 500
+                MinimumWidth = 1200,
+                MinimumHeight = 600
             };
+
+            window.Destroying += (_, _) => _player.FlushPendingTagEditsOnExit();
 
 #if WINDOWS
             AttachFileDrop(window);
